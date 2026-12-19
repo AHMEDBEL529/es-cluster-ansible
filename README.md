@@ -42,8 +42,8 @@ ansible --version
 ### 3. Clone the Repository & Install the Elasticsearch Role
 
 ```bash
-git clone https://github.com/AHMEDBEL529/setting_up_es_cluster_using_ansible.git
-cd setting_up_es_cluster_using_ansible
+git clone https://github.com/AHMEDBEL529/es-cluster-ansible.git
+cd es-cluster-ansible
 
 ansible-galaxy install -r requirements.yml
 ```
