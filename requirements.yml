@@ -1,0 +1,3 @@
+roles:
+  - name: elastic.elasticsearch
+    version: v7.13.3

@@ -1,102 +1,58 @@
-# Setting up an Elasticsearch Cluster using ansible :
-## Introduction :
-Elasticsearch is a powerful open-source, RESTful, distributed real-time search and analytics engine which provides the ability for full-text search. The aim of this project is to deploy Elasticsearrch cluster using Ansible for
-automation.
-## Overview :
-![Screenshot 2022-11-23 175940](https://user-images.githubusercontent.com/77440761/203608648-f1577d12-2ce9-44a7-a336-1bcd36f366c0.png)
-  In our project, we will use four VMs : 
-  - Three ES nodes :
-    - One master node.
-    - Two data nodes.
-  - One control VM where ansible will be installed to manage the cluster.
-## Setup Requirements :
-![Screenshot 2022-11-23 at 19-44-21 Excalidraw — Collaborative whiteboarding made easy](https://user-images.githubusercontent.com/77440761/203624486-ac0b6555-8ef3-4478-9cb0-ea1b3957e2ec.png)
-## How to create the VMs :
-We start by creating one vm with SSH server installed in, cloning this VM to make another three VMs, then making sure to establish a ssh connection between different VMs without password authentication.
-## Installing Ansible :
-We start by installing Ansible on the Control VM using the following commands (I'm using Ubuntu in this case):
-```console
-$ sudo apt update
-$ sudo apt install software-properties-common
-$ sudo apt-add-repository --yes --update ppa:ansible/ansible
-$ sudo apt install ansible
-```
-To make sure that Ansible is installed properly let's query the version :
-```console
-$ ansible --version
-ansible [core 2.13.6]
-  config file = None
-  configured module search path = ['/home/nodes/.ansible/plugins/modules', '/usr/share/ansible/plugins/modules']
-  ansible python module location = /usr/lib/python3/dist-packages/ansible
-  ansible collection location = /home/nodes/.ansible/collections:/usr/share/ansible/collections
-  executable location = /usr/bin/ansible
-  python version = 3.10.6 (main, Nov  2 2022, 18:53:38) [GCC 11.3.0]
-  jinja version = 3.0.3
-  libyaml = True
-```
-## Importing Elasticsearch ansible role :
-After installation of Ansible, we can import the Elasticsearch ansible role to the Control VM:
-```console
-$ ansible-galaxy install elastic.elasticsearch,v7.13.3
-```
-## Creating Elasticsearch Playbook :
-Now let’s create a Playbook file for deployment:
-```console
-$ vim elk.yml
-```
-My Playbook file looks like this :
-```
-- hosts: elk_master_nodes
-  roles:
-    - role: elastic.elasticsearch
-  vars:
-    es_version: 7.10.0
-    es_enable_xpack: false
-    es_data_dirs:
-      - "/data/elasticsearch/data"
-    es_log_dir: "/data/elasticsearch/logs"
-    es_java_install: true
-    es_heap_size: "1g"
-    es_config:
-      cluster.name: "elk-cluster"
-      cluster.initial_master_nodes: ["10.5.5.12:9300"] #replace with the ip adress of the master node
-      discovery.seed_hosts: ["10.5.5.12:9300","10.5.3.115:9300","10.5.0.101:9300"] #replace with ip adresses of different nodes. 
-      http.port: 9200
-      node.data: false
-      node.master: true
-      bootstrap.memory_lock: false
-      network.host: '0.0.0.0'
-    es_plugins:
-     - plugin: ingest-attachment
+# Setting Up an Elasticsearch Cluster Using Ansible
 
-- hosts: elk_data_nodes
-  roles:
-    - role: elastic.elasticsearch
-  vars:
-    es_version: 7.10.0
-    es_enable_xpack: false
-    es_data_dirs:
-      - "/data/elasticsearch/data"
-    es_log_dir: "/data/elasticsearch/logs"
-    es_java_install: true
-    es_config:
-      cluster.name: "elk-cluster"
-      cluster.initial_master_nodes: ["10.5.5.12:9300"] #replace with the ip adress of the master node
-      discovery.seed_hosts: ["10.5.5.12:9300","10.5.3.115:9300","10.5.0.101:9300"] #replace with ip adresses of different nodes. 
-      http.port: 9200
-      node.data: true
-      node.master: false
-      bootstrap.memory_lock: false
-      network.host: '0.0.0.0'
-    es_plugins:
-      - plugin: ingest-attachment
+Automate provisioning of a multi-node **Elasticsearch** cluster (1 dedicated master node + 2 data nodes) from an Ansible control node.
+
+## Architecture Overview
+
+![Elasticsearch Cluster Architecture](https://user-images.githubusercontent.com/77440761/203608648-f1577d12-2ce9-44a7-a336-1bcd36f366c0.png)
+
+This setup uses four Linux VMs:
+- **3 Elasticsearch nodes:** 1 master node (`node1`) and 2 data nodes (`node2`, `node3`)
+- **1 Ansible control VM** managing the cluster over passwordless SSH
+
+## Setup Requirements
+
+![Setup Requirements](https://user-images.githubusercontent.com/77440761/203624486-ac0b6555-8ef3-4478-9cb0-ea1b3957e2ec.png)
+
+## Project Structure
+
+```text
+.
+├── elk.yml            # Ansible playbook configuring master and data Elasticsearch nodes
+├── hosts              # Example Ansible inventory (update IPs for your VMs)
+└── requirements.yml   # Ansible Galaxy role dependency (elastic.elasticsearch v7.13.3)
 ```
-## Creating the inventory file :
-Now let’s create the inventory file for deployment:
-```console
-$ vim hosts
+
+## Step-by-Step Deployment
+
+### 1. Prepare the VMs
+
+Create an Ubuntu VM with OpenSSH Server enabled, clone it to create the remaining nodes, and configure passwordless SSH key authentication from the control VM to all target nodes (`ssh-copy-id`).
+
+### 2. Install Ansible on the Control VM (Ubuntu)
+
+```bash
+sudo apt update
+sudo apt install -y software-properties-common
+sudo add-apt-repository --yes --update ppa:ansible/ansible
+sudo apt install -y ansible
+ansible --version
 ```
+
+### 3. Clone the Repository & Install the Elasticsearch Role
+
+```bash
+git clone https://github.com/AHMEDBEL529/setting_up_es_cluster_using_ansible.git
+cd setting_up_es_cluster_using_ansible
+
+ansible-galaxy install -r requirements.yml
 ```
+
+### 4. Update Inventory and Playbook IPs
+
+Edit `hosts` with your node IP addresses:
+
+```ini
 [servers]
 node1 ansible_host=10.5.5.12
 node2 ansible_host=10.5.3.115
@@ -104,51 +60,28 @@ node3 ansible_host=10.5.0.101
 
 [elk_master_nodes]
 node1
+
 [elk_data_nodes]
 node2
 node3
 ```
-We can test the connection to the nodes by typing the following command :
-```console
-$ ansible all -m ping -u nodes -i ~/hosts
-```
-here's the output in my case :
-```
-node3 | SUCCESS => {
-    "ansible_facts": {
-        "discovered_interpreter_python": "/usr/bin/python3"
-    },
-    "changed": false,
-    "ping": "pong"
-}
-node2 | SUCCESS => {
-    "ansible_facts": {
-        "discovered_interpreter_python": "/usr/bin/python3"
-    },
-    "changed": false,
-    "ping": "pong"
-}
-node1 | SUCCESS => {
-    "ansible_facts": {
-        "discovered_interpreter_python": "/usr/bin/python3"
-    },
-    "changed": false,
-    "ping": "pong"
-}
 
+Update `cluster.initial_master_nodes` and `discovery.seed_hosts` in `elk.yml` to match your node IPs.
+
+### 5. Verify SSH Connectivity
+
+```bash
+ansible all -m ping -u nodes -i hosts
 ```
-## Running the Playbook :
-Let's run the Playbook :
-```console
-$ ansible-playbook -i ~/hosts ~/elk.yml --extra-vars "ansible_sudo_pass=your_sudo_password"
+
+### 6. Run the Playbook
+
+```bash
+ansible-playbook -i hosts elk.yml -u nodes --ask-become-pass
 ```
-The execution may take some time, be patient.
-The output for me :
-```
-PLAY RECAP ********************************************************************************************************************
-node1                      : ok=40   changed=0    unreachable=0    failed=0    skipped=125  rescued=0    ignored=0   
-node2                      : ok=40   changed=2    unreachable=0    failed=0    skipped=125  rescued=0    ignored=0   
-node3                      : ok=40   changed=0    unreachable=0    failed=0    skipped=92   rescued=0    ignored=0  
-```
-Now your cluster should be up and running. To test if your cluster is working well, check this video : 
-[![IMAGE ALT TEXT HERE](https://img.youtube.com/vi/gUAATvQJu3E/0.jpg)](https://www.youtube.com/watch?v=gUAATvQJu3E)
+
+## Verification Demo
+
+Watch the cluster health check walkthrough on YouTube:
+
+[![Elasticsearch Cluster Verification Demo](https://img.youtube.com/vi/gUAATvQJu3E/0.jpg)](https://www.youtube.com/watch?v=gUAATvQJu3E)
